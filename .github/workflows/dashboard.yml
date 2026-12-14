@@ -1,0 +1,90 @@
+name: UAV dashboard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shape:
+    if: github.event.action != 'closed'
+    uses: OMEGA-HKUSTGZ/.github/.github/workflows/repo-shape.yml@main
+
+  check:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+      - name: Install video tools if missing
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: dashboard-preview
+          path: dist-preview/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Build offline dashboard
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: npm run build
+      - name: Package for the detection PC
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: UAV-Inspection-Offline
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            dist/
+            dashboard.py
+            detect.py
+            requirements.txt
+            start-dashboard.cmd
+            serve.mjs
+            docs/dashboard.md
+
+  # Only the common publisher gets the key. No PR code runs in this job.
+  preview:
+    needs: [check, shape]
+    if: >-
+      always() && !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'closed' || (needs.check.result == 'success' && needs.shape.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: github.event.action != 'closed'
+        with:
+          name: dashboard-preview
+          path: dist-preview/
+      - uses: OMEGA-HKUSTGZ/.github/actions/publish-preview@main
+        with:
+          mode: ${{ github.event.action == 'closed' && 'remove' || 'publish' }}
+          name: uav-inspection-pr-${{ github.event.number }}
+          publish-dir: ./dist-preview
+          deploy-key: ${{ secrets.PREVIEW_DEPLOY_KEY }}
