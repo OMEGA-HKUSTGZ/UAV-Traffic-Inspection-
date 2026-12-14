@@ -129,7 +129,7 @@ flowchart LR
 | GET   | `/api/robots/tasks`             | 查询地面机器人任务状态（待联调） |
 | WS    | `/ws/live`                      | 推送系统指标、告警与任务状态   |
 
-### WebSocket 指标消息示例（模拟数据）
+### WebSocket 指标消息
 
 ```json
 {
@@ -150,7 +150,7 @@ flowchart LR
 }
 ```
 
-### WebSocket 告警消息示例（模拟数据）
+### WebSocket 告警消息
 
 ```json
 {
