@@ -68,6 +68,7 @@ export function clock(sec: number) {
   return [Math.floor(sec / 60), Math.floor(sec % 60)].map((n) => String(n).padStart(2, '0')).join(':')
 }
 export type Source =
+  | { type: 'feed'; name:string; file:boolean }
   | { type: 'lab' | 'file'; name: string; url: string }
   | { type: 'live'; name: string; url: string; ai: string }
 export const demo: Source = { type: 'lab', name: 'LAB.mp4', url: lab }

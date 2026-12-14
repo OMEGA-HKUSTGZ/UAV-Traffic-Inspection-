@@ -4,3 +4,7 @@ dist/
 *.local
 dist-preview/
 .env
+__pycache__/
+.venv/
+*.pt
+runs/

@@ -1,32 +1,34 @@
-import cv2
-from ultralytics import YOLO
+"""Existing OpenCV viewer, with the same detection settings as the web dashboard."""
 
-model = YOLO("yolo11n.pt")
+import os
 
-source = "rtsp://192.168.8.151:8554/live/dji"
+DEFAULT_SOURCE = "rtsp://192.168.8.151:8554/live/dji"
 
-cap = cv2.VideoCapture(source)
 
-while cap.isOpened():
-    ret, frame = cap.read()
+def track(model, frame):
+    return model.track(
+        frame, persist=True, conf=0.3, tracker="bytetrack.yaml", verbose=False
+    )[0]
 
-    if not ret:
-        break
 
-    results = model.track(
-        frame,
-        persist=True,
-        conf=0.3,
-        tracker="bytetrack.yaml",
-        verbose=False
-    )
+def main():
+    import cv2
+    from ultralytics import YOLO
 
-    annotated_frame = results[0].plot()
+    model = YOLO(os.getenv("UAV_MODEL", "yolo11n.pt"))
+    cap = cv2.VideoCapture(os.getenv("UAV_SOURCE", DEFAULT_SOURCE))
+    try:
+        while cap.isOpened():
+            ok, frame = cap.read()
+            if not ok:
+                break
+            cv2.imshow("UAV Traffic Detection", track(model, frame).plot())
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                break
+    finally:
+        cap.release()
+        cv2.destroyAllWindows()
 
-    cv2.imshow("UAV Traffic Detection", annotated_frame)
 
-    if cv2.waitKey(1) & 0xFF == ord("q"):
-        break
-
-cap.release()
-cv2.destroyAllWindows()
+if __name__ == "__main__":
+    main()

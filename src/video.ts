@@ -10,6 +10,7 @@ export function usePlayer(url: string, live: boolean, restart: number) {
   const [size, setSize] = useState('')
   const [fps, setFps] = useState(0)
   useEffect(() => {
+    if (!url) return
     const video = ref.current!
     let disposed = false
     let reader: { close: () => void } | undefined

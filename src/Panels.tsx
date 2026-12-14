@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
+  CarFront,
+  Box,
   Armchair,
   BriefcaseBusiness,
   ChevronRight,
@@ -24,9 +26,19 @@ import {
   X,
 } from 'lucide-react'
 import { clock, demo, onlinePreview, samples, whep, type Source, type Shot } from './data'
+import { feedSource, row, type Meta } from './feed'
 import { useStrip, type State } from './video'
 
-const icons = { c: Armchair, p: UserRound, t: Monitor, f: Refrigerator, s: BriefcaseBusiness, g: Leaf }
+const icons = {
+  v: CarFront,
+  o: Box,
+  c: Armchair,
+  p: UserRound,
+  t: Monitor,
+  f: Refrigerator,
+  s: BriefcaseBusiness,
+  g: Leaf,
+}
 export function Sidebar({
   source,
   second,
@@ -35,6 +47,7 @@ export function Sidebar({
   state,
   fps,
   ai,
+  meta,
 }: {
   source: Source
   second: number
@@ -43,21 +56,36 @@ export function Sidebar({
   state: State
   fps: number
   ai: boolean
+  meta?: Meta
 }) {
   const lab = source.type === 'lab'
   const live = source.type === 'live'
   const [hover, setHover] = useState<number>()
   const current = Math.min(second, samples.length - 1)
-  const rows = lab ? samples[current] : []
+  const detector = source.type === 'feed'
+  const rows = lab ? samples[current] : (meta?.targets.map(row) ?? [])
+  const people = rows.filter((r) => r.code === 'p').length
+  const cars = rows.filter((r) => r.code === 'v').length
   const mean = rows.length ? Math.round(rows.reduce((acc, r) => acc + r.confidence, 0) / rows.length) : null
   return (
     <aside>
       <section className="panel overview">
         <h2>
           <ScanLine />
-          识别概览 <span className="tag push">{lab ? '录像采样' : '数据未接入'}</span>
+          识别概览{' '}
+          <span className="tag push">
+            {lab
+              ? '录像采样'
+              : meta
+                ? source.type === 'feed' && source.file
+                  ? '录像推理'
+                  : '实时推理'
+                : detector
+                  ? '等待检测'
+                  : '数据未接入'}
+          </span>
         </h2>
-        {lab ? (
+        {lab || meta ? (
           <>
             <div className="metrics">
               <div>
@@ -75,36 +103,57 @@ export function Sidebar({
                 </strong>
               </div>
             </div>
-            <div className="subline">
-              <span>目标数量变化</span>
-              <span className="push mono">
-                {hover === undefined ? '1 s / 样本' : clock(hover) + ' · ' + samples[hover].length + ' 个'}
-              </span>
-            </div>
-            <div className="chart" onMouseLeave={() => setHover(undefined)}>
-              {samples.map((r, i) => (
-                <button
-                  key={i}
-                  aria-label={'跳到 ' + clock(i) + '，' + r.length + ' 个目标'}
-                  className={i === current ? 'now' : i < current ? 'past' : ''}
-                  onMouseEnter={() => setHover(i)}
-                  onClick={() => seek(i)}
-                >
-                  <i style={{ height: Math.max(4, r.length * 19) + '%' }} />
-                </button>
-              ))}
-            </div>
-            <div className="ticks mono">
-              <span>00:00</span>
-              <span>00:25</span>
-              <span>00:49</span>
-            </div>
+            {meta ? (
+              <div className="counts">
+                <span>
+                  <CarFront />
+                  机动车 <b>{cars}</b>
+                </span>
+                <span>
+                  <UserRound />
+                  人员 <b>{people}</b>
+                </span>
+                <span>
+                  <Box />
+                  其他 <b>{rows.length - people - cars}</b>
+                </span>
+              </div>
+            ) : (
+              <>
+                <div className="subline">
+                  <span>目标数量变化</span>
+                  <span className="push mono">
+                    {hover === undefined
+                      ? '1 s / 样本'
+                      : clock(hover) + ' · ' + samples[hover].length + ' 个'}
+                  </span>
+                </div>
+                <div className="chart" onMouseLeave={() => setHover(undefined)}>
+                  {samples.map((r, i) => (
+                    <button
+                      key={i}
+                      aria-label={'跳到 ' + clock(i) + '，' + r.length + ' 个目标'}
+                      className={i === current ? 'now' : i < current ? 'past' : ''}
+                      onMouseEnter={() => setHover(i)}
+                      onClick={() => seek(i)}
+                    >
+                      <i style={{ height: Math.max(4, r.length * 19) + '%' }} />
+                    </button>
+                  ))}
+                </div>
+                <div className="ticks mono">
+                  <span>00:00</span>
+                  <span>00:25</span>
+                  <span>00:49</span>
+                </div>
+              </>
+            )}
           </>
         ) : (
           <div className="empty">
             <Focus />
-            <b>暂无结构化检测数据</b>
-            <span>{ai ? '检测结果请查看视频内标注' : '仅展示视频，不推算识别数量'}</span>
+            <b>{detector ? '等待检测服务返回新画面' : '暂无结构化检测数据'}</b>
+            {!detector && <span>{ai ? '检测结果请查看视频内标注' : '仅展示视频，不推算识别数量'}</span>}
           </div>
         )}
       </section>
@@ -138,9 +187,10 @@ export function Sidebar({
         ) : (
           <div className="empty">
             <ScanLine />
-            {lab ? '该采样帧未见检测框' : '暂无目标明细'}
+            {lab ? '该采样帧未见检测框' : meta ? '当前帧未检测到目标' : '暂无目标明细'}
           </div>
         )}
+        {meta && <div className="note"># 为本次跟踪 ID · 置信度来自当前帧</div>}
         {lab && <div className="note">每秒人工摘录一帧检测标签，非实时推理</div>}
       </section>
       <section className="panel info">
@@ -154,7 +204,15 @@ export function Sidebar({
         </h2>
         <div className="kv">
           <span>视频来源</span>
-          <b>{live ? 'MediaMTX · WebRTC' : source.name}</b>
+          <b>
+            {detector
+              ? source.file
+                ? '视频文件 · YOLO'
+                : 'RTSP · YOLO'
+              : live
+                ? 'MediaMTX · WebRTC'
+                : source.name}
+          </b>
         </div>
         <div className="kv">
           <span>画面分辨率</span>
@@ -259,6 +317,25 @@ export function SourcePicker({
   const file = useRef<HTMLInputElement>(null)
   return (
     <Modal title="切换视频源" close={close}>
+      {feedSource ? (
+        <button className="sourceRow" onClick={() => feedSource && select(feedSource)}>
+          <ScanLine />
+          {feedSource.name} · YOLO + ByteTrack
+          {source.type === 'feed' ? (
+            <CircleCheck className="push accent" />
+          ) : (
+            <ChevronRight className="push" />
+          )}
+        </button>
+      ) : (
+        <div className="feed-help">
+          <ScanLine />
+          <div>
+            <b>现场 AI 检测</b>
+            <p>在检测电脑启动 dashboard.py，打开它提供的内网地址，即可同步查看画面、检测框和跟踪 ID。</p>
+          </div>
+        </div>
+      )}
       <button className="sourceRow" onClick={() => select(demo)}>
         <FileVideo2 />
         实验室样例 · LAB.mp4{' '}
@@ -311,7 +388,7 @@ export function SourcePicker({
           />
         </label>
         <div className="hint">
-          {error || '支持 WebRTC 播放页或 WHEP 地址。只有带框视频时，填入主视频流即可。'}
+          {error || '此处只播放已有视频流，不启动检测。支持 WebRTC 播放页或 WHEP 地址。'}
         </div>
         <button className="primary">
           <Signal />
@@ -398,7 +475,11 @@ export function Gallery({
         <div className="empty">
           <Video />
           <b>暂无抓拍</b>
-          <span>{onlinePreview ? '在线预览的抓拍仅保留到页面刷新，请及时下载。' : '播放时点击「抓拍」，画面将保存在当前浏览器中。'}</span>
+          <span>
+            {onlinePreview
+              ? '在线预览的抓拍仅保留到页面刷新，请及时下载。'
+              : '播放时点击「抓拍」，画面将保存在当前浏览器中。'}
+          </span>
         </div>
       )}
     </Modal>

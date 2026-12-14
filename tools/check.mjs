@@ -5,6 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'vite'
 
+execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-m', 'unittest', 'tools.test_dashboard'], {
+  stdio: 'inherit',
+})
+
 function media(file) {
   const json = execFileSync('ffprobe', [
     '-v', 'error', '-show_entries', 'stream=codec_type,codec_name:format=duration', '-of', 'json', file,

@@ -45,6 +45,25 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Build offline dashboard
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: npm run build
+      - name: Package for the detection PC
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: UAV-Inspection-Offline
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            dist/
+            dashboard.py
+            detect.py
+            requirements.txt
+            start-dashboard.cmd
+            serve.mjs
+            docs/dashboard.md
+
   # Only the common publisher gets the key. No PR code runs in this job.
   preview:
     needs: [check, shape]

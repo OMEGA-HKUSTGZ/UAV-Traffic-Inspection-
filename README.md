@@ -1,25 +1,19 @@
 # 无人机智能勘查系统
 
-大屏展示无人机视频与检测结果，支持关键帧跳转、抓拍和全屏投放。默认播放仓库中的 `LAB.mp4`。画面内已有检测框，右侧统计来自每秒一帧的标签摘录。
+在大屏查看无人机画面、车辆和行人统计、跟踪 ID 与置信度。可以切换原始画面和带框画面，抓拍后可在图库查看、下载。
 
-## 快速开始
+## 现场 AI 检测
 
-安装 Node.js 22.12 或更新版本，在仓库根目录运行以下命令，然后用 Chrome 打开终端给出的地址。
+1. 在 PR 的 **Checks → UAV dashboard → Summary → Artifacts** 下载 `UAV-Inspection-Offline` 并解压，或在源码目录用 Node.js 22.12+ 执行 `npm ci` 和 `npm run build`。
+2. 在运行 `detect.py` 的 Python 环境中，提前联网执行 `python -m pip install -r requirements.txt`，将已有的 `yolo11n.pt` 放在解压目录。安装时保留原有的 PyTorch 环境。
+3. 确认 MediaMTX 有 RTSP 输入。在解压目录执行 `python dashboard.py`，用 Chrome 打开 <http://127.0.0.1:5187/>。无需另开 `detect.py` 或启动 Node.js 服务。
 
-```sh
-npm ci
-npm run dev
-```
+检测电脑和大屏分开时，在检测电脑运行 `python dashboard.py --bind 检测电脑的内网IPv4`，在大屏浏览器打开终端打印的地址。详见[同机、分机和离线排练说明](docs/dashboard.md)。
 
-用 `npm run build` 生成离线版，再用 `npm start` 启动。详见[离线部署和现场联调](docs/dashboard.md)。
+## 开发与评审
 
-## 视频接入
+- `npm run dev` 启动纯前端。默认播放 `LAB.mp4`，右侧为录像标签摘录，独立的 WebRTC 播放入口可用于查看现有流。
+- `npm run check` 检查类型、帧协议和预览产物。需要 Python 3.10+、FFmpeg（libx264）和 ffprobe。CI 对同仓库 PR 自动构建预览和现场包，合并或关闭后清理预览。
+- 线上预览只展示公开录像，刷新会清空抓拍。它不会连接现场的检测服务。
 
-[图传架构](https://github.com/OMEGA-HKUSTGZ/UAV-Traffic-Inspection-/issues/2)中，无人机视频由遥控器推到 MediaMTX。两种接入方式分别用于算法和大屏。
-
-- `detect.py` 从 RTSP 读取视频，使用 YOLO 和 ByteTrack，在 OpenCV 窗口显示检测画面。局域网测试源为 `rtsp://192.168.8.151:8554/live/dji`。
-- 大屏从「切换视频源」接入 WebRTC。若需在浏览器内查看检测画面，须先将算法输出发布为可播放的流。仅运行 `detect.py` 不会生成该流。
-
-## PR 评审
-
-安装带 libx264 的 FFmpeg 和 ffprobe 后执行 `npm run check`。同仓库 PR 通过检查后，机器人会在评论中给出独立的在线预览地址。预览使用公开样例的静音压缩版，抓拍仅在本次页面会话中保留。合并或关闭 PR 时自动清理。
+[视频传输架构](https://github.com/OMEGA-HKUSTGZ/UAV-Traffic-Inspection-/issues/2) · [前端需求](UI.md)

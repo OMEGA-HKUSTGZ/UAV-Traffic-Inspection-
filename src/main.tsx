@@ -20,6 +20,7 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { demo, clock, onlinePreview, loadShots, saveShot, deleteShot, type Source, type Shot } from './data'
+import { feedSource, useFeed } from './feed'
 import { usePlayer } from './video'
 import { Gallery, Sidebar, SourcePicker, Strip } from './Panels'
 import drone from './drone.svg'
@@ -44,8 +45,8 @@ function Clock() {
 }
 
 function App() {
-  const [source, setSource] = useState<Source>(demo)
-  const [ai, setAi] = useState(false)
+  const [source, setSource] = useState<Source>(feedSource ?? demo)
+  const [ai, setAi] = useState(!!feedSource)
   const [streams, setStreams] = useState<Extract<Source, { type: 'live' }>>()
   const [restart, setRestart] = useState(0)
   const [modal, setModal] = useState<'source' | 'shots' | null>(null)
@@ -56,9 +57,13 @@ function App() {
   const [speed, setSpeed] = useState(1)
   const [expanded, setExpanded] = useState(false)
   const [full, setFull] = useState(false)
-  const live = source.type === 'live'
-  const url = live && ai ? source.ai : source.url
-  const { ref, state, time, duration, size, fps } = usePlayer(url, live, restart)
+  const detector = source.type === 'feed'
+  const live = source.type === 'live' || detector
+  const url = detector ? '' : source.type === 'live' && ai ? source.ai : source.url
+  const player = usePlayer(url, live, restart)
+  const { ref, time, duration } = player
+  const feed = useFeed(detector, ai, restart)
+  const { state, size, fps } = detector ? feed : player
   const ready = state === '播放中' || state === '已暂停'
   const loaded = useRef(false)
   const seek = (n: number) => {
@@ -118,19 +123,28 @@ function App() {
   }
   const capture = async () => {
     const video = ref.current!
-    if (!ready || video.readyState < 2 || !loaded.current || !video.videoWidth) {
+    const input = detector ? feed.canvas.current : video
+    if (!ready || !input || !loaded.current || (!detector && (video.readyState < 2 || !video.videoWidth))) {
       notify('请等待视频画面就绪')
       return
     }
     const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
+    canvas.width = detector ? input.width : video.videoWidth
+    canvas.height = detector ? input.height : video.videoHeight
     try {
-      canvas.getContext('2d')!.drawImage(video, 0, 0)
+      canvas.getContext('2d')!.drawImage(input, 0, 0)
       const shot: Shot = {
         id: Date.now(),
         name: source.name,
-        mark: live ? (ai ? '检测流' : '主视频流') : clock(video.currentTime),
+        mark: detector
+          ? ai
+            ? '检测画面'
+            : '原始画面'
+          : live
+            ? ai
+              ? '检测流'
+              : '主视频流'
+            : clock(video.currentTime),
         image: canvas.toDataURL('image/jpeg', 0.94),
       }
       await saveShot(shot)
@@ -163,7 +177,11 @@ function App() {
       <main>
         <div className="column">
           <section className="player">
+            {detector && (
+              <canvas className="detector" ref={feed.canvas} onDoubleClick={() => setExpanded(!expanded)} />
+            )}
             <video
+              hidden={detector}
               ref={ref}
               muted={muted}
               playsInline
@@ -173,9 +191,17 @@ function App() {
             <div className="vtop">
               <div className="source-badge">
                 <i className={live ? (ready ? 'on' : 'off') : ''} />
-                {live ? '实时图传' : '本地回放'}
+                {detector ? source.name : live ? '实时图传' : '本地回放'}
                 <span />
-                {live ? (ai ? 'AI 检测流' : '主视频流') : source.name}
+                {detector
+                  ? ai
+                    ? 'YOLO · ByteTrack'
+                    : '原始画面'
+                  : live
+                    ? ai
+                      ? 'AI 检测流'
+                      : '主视频流'
+                    : source.name}
               </div>
               <button className="change push" onClick={() => setModal('source')}>
                 <ArrowLeftRight />
@@ -194,13 +220,15 @@ function App() {
                   <>
                     {state === '连接中' ? <RefreshCw className="spin" /> : <WifiOff />}
                     <strong>
-                      {state === '重连中'
-                        ? '视频连接中断，正在重连'
-                        : state === '无法播放'
-                          ? '无法播放此视频'
-                          : '正在连接视频源'}
+                      {detector
+                        ? (feed.detail ?? '正在连接检测服务')
+                        : state === '重连中'
+                          ? '视频连接中断，正在重连'
+                          : state === '无法播放'
+                            ? '无法播放此视频'
+                            : '正在连接视频源'}
                     </strong>
-                    {state !== '连接中' && (
+                    {!detector && state !== '连接中' && (
                       <>
                         <span>
                           {live
@@ -271,9 +299,15 @@ function App() {
                     </select>
                   </label>
                 )}
-                <button className="icon" title={muted ? '取消静音' : '静音'} onClick={() => setMuted(!muted)}>
-                  {muted ? <VolumeX /> : <Volume2 />}
-                </button>
+                {!detector && (
+                  <button
+                    className="icon"
+                    title={muted ? '取消静音' : '静音'}
+                    onClick={() => setMuted(!muted)}
+                  >
+                    {muted ? <VolumeX /> : <Volume2 />}
+                  </button>
+                )}
                 <span className="divider" />
                 <button className="primary capture" disabled={!ready} onClick={capture}>
                   <Camera />
@@ -299,13 +333,23 @@ function App() {
               </h2>
               <div className="switch">
                 <button className={!ai ? 'active' : ''} onClick={() => setAi(false)}>
-                  主视频流
+                  {detector ? '原始画面' : '主视频流'}
                 </button>
-                <button className={ai ? 'active' : ''} onClick={() => setAi(true)} disabled={!source.ai}>
-                  AI 检测流
+                <button
+                  className={ai ? 'active' : ''}
+                  onClick={() => setAi(true)}
+                  disabled={!detector && !source.ai}
+                >
+                  {detector ? '显示检测框' : 'AI 检测流'}
                 </button>
               </div>
-              {!source.ai && (
+              {detector && (
+                <span className="push subtle">
+                  {source.file ? '本地视频推理' : 'RTSP 实时推理'} ·{' '}
+                  {feed.meta ? feed.meta.processingMs + ' ms / 帧' : '等待检测'}
+                </span>
+              )}
+              {!detector && !source.ai && (
                 <button className="soft push" onClick={() => setModal('source')}>
                   配置检测流
                 </button>
@@ -321,6 +365,7 @@ function App() {
           state={state}
           fps={fps}
           ai={ai}
+          meta={detector ? feed.meta : undefined}
         />
       </main>
       {modal === 'source' && (
@@ -334,7 +379,7 @@ function App() {
             setRestart((x) => x + 1)
             setSpeed(1)
             setMuted(true)
-            setAi(false)
+            setAi(s.type === 'feed')
             close()
           }}
         />
