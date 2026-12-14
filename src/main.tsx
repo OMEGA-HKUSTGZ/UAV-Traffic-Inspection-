@@ -19,7 +19,7 @@ import {
   VolumeX,
   WifiOff,
 } from 'lucide-react'
-import { demo, clock, loadShots, saveShot, deleteShot, type Source, type Shot } from './data'
+import { demo, clock, onlinePreview, loadShots, saveShot, deleteShot, type Source, type Shot } from './data'
 import { usePlayer } from './video'
 import { Gallery, Sidebar, SourcePicker, Strip } from './Panels'
 import drone from './drone.svg'
@@ -135,7 +135,7 @@ function App() {
       }
       await saveShot(shot)
       setShots((prev) => [shot, ...prev])
-      notify('已保存到抓拍图库')
+      notify('已保存到抓拍图库' + (onlinePreview ? '（刷新后清空）' : ''))
     } catch {
       notify('抓拍失败，请检查浏览器存储空间')
     }
@@ -147,7 +147,7 @@ function App() {
         <img className="brand" src={drone} alt="" />
         <h1>无人机智能勘查系统</h1>
         <div className="bar" />
-        <span className="english">UAV INSPECTION</span>
+        <span className="english">{onlinePreview ? 'PR PREVIEW' : 'UAV INSPECTION'}</span>
         <div className="push" />
         <Clock />
         <div className="bar" />

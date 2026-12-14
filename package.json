@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "start": "node serve.mjs"
+    "start": "node serve.mjs",
+    "check": "tsc --noEmit && node tools/check.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.91.0",

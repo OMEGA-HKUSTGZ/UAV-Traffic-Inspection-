@@ -80,6 +80,9 @@ export const whep = (value: string) => {
   return u.href
 }
 
+// Preview pages share a GitHub Pages origin. Keep their captures in React state only.
+export const onlinePreview = import.meta.env.MODE === 'pr'
+
 export type Shot = { id: number; name: string; mark: string; image: string }
 function store<T>(write: boolean, action: (table: IDBObjectStore) => IDBRequest<T>) {
   return new Promise<T>((resolve, reject) => {
@@ -101,6 +104,9 @@ function store<T>(write: boolean, action: (table: IDBObjectStore) => IDBRequest<
     }
   })
 }
-export const loadShots = (): Promise<Shot[]> => store(false, (s) => s.getAll())
-export const saveShot = (shot: Shot) => store(true, (s) => s.put(shot))
-export const deleteShot = (id: number) => store(true, (s) => s.delete(id))
+export const loadShots = (): Promise<Shot[]> =>
+  onlinePreview ? Promise.resolve([]) : store(false, (s) => s.getAll())
+export const saveShot = (shot: Shot) =>
+  onlinePreview ? Promise.resolve() : store(true, (s) => s.put(shot))
+export const deleteShot = (id: number) =>
+  onlinePreview ? Promise.resolve() : store(true, (s) => s.delete(id))

@@ -23,7 +23,7 @@ import {
   Video,
   X,
 } from 'lucide-react'
-import { clock, demo, samples, whep, type Source, type Shot } from './data'
+import { clock, demo, onlinePreview, samples, whep, type Source, type Shot } from './data'
 import { useStrip, type State } from './video'
 
 const icons = { c: Armchair, p: UserRound, t: Monitor, f: Refrigerator, s: BriefcaseBusiness, g: Leaf }
@@ -398,7 +398,7 @@ export function Gallery({
         <div className="empty">
           <Video />
           <b>暂无抓拍</b>
-          <span>播放时点击「抓拍」，画面将保存在当前浏览器中。</span>
+          <span>{onlinePreview ? '在线预览的抓拍仅保留到页面刷新，请及时下载。' : '播放时点击「抓拍」，画面将保存在当前浏览器中。'}</span>
         </div>
       )}
     </Modal>
